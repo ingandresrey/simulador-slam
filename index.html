@@ -208,14 +208,6 @@ function routeInvalidSegments(){
  }});
  return bad;
 }
-function downloadScoreCsv(studentName, grade){
- const quote=v=>'\"'+String(v).replace(/\"/g,'\"\"')+'\"';
- const csv='\uFEFF'+quote('Nombre')+','+quote('Nota')+'\r\n'+quote(studentName)+','+quote(grade)+'\r\n';
- const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
- const url=URL.createObjectURL(blob);
- const a=document.createElement('a');a.href=url;a.download='nota_'+studentName.trim().replace(/[^a-z0-9_-]+/gi,'_').replace(/^_+|_+$/g,'')+'.csv';
- document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
 const SUBMISSION_ENDPOINT='https://script.google.com/macros/s/AKfycbz9hjTlsSNNayUdvthtbzgSG8KDgHgklAHXKQ3W_WGAA73qSQxB9zdjsFkUXEVvHCiSrw/exec';
 function submitToServer(){
  const payload={
