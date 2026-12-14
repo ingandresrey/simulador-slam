@@ -218,13 +218,30 @@ function submitToServer(){
   loops:loops.map(l=>({points:l.points.map(p=>({x:p.x,y:p.y})),closureGap:l.closureGap})),
   targets:targets.map(t=>({x:t.x,y:t.y}))
  };
- if(!SUBMISSION_ENDPOINT.startsWith('https://script.google.com/macros/s/')){
-  msg('La evaluación local terminó, pero falta configurar la URL de Google Apps Script para enviar el resultado.');
+ if(!SUBMISSION_ENDPOINT.startsWith('https://script.google.com/macros/s/') || !SUBMISSION_ENDPOINT.endsWith('/exec')){
+  msg('No se pudo enviar: revisa la URL de implementación de Google Apps Script.');
   return;
  }
- fetch(SUBMISSION_ENDPOINT,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload),keepalive:true})
-  .then(()=>msg('Solicitud de envío realizada. El registro puede tardar unos segundos en aparecer en la hoja del docente.'))
-  .catch(()=>msg('No se pudo enviar el resultado. Comprueba la conexión e inténtalo de nuevo.'));
+ const body=JSON.stringify(payload);
+ msg('Enviando resultado al registro del docente…');
+ // sendBeacon evita preflight CORS y mantiene el envío aunque el navegador cambie de estado.
+ let queued=false;
+ try{
+  if(navigator.sendBeacon){
+   const data=new Blob([body],{type:'text/plain;charset=utf-8'});
+   queued=navigator.sendBeacon(SUBMISSION_ENDPOINT,data);
+  }
+ }catch(err){console.error('sendBeacon SLAM:',err);}
+ if(queued){
+  msg('Solicitud enviada al servidor. El registro se está procesando en Google Sheets; verifica la pestaña Resultados.');
+  return;
+ }
+ fetch(SUBMISSION_ENDPOINT,{
+  method:'POST',mode:'no-cors',
+  headers:{'Content-Type':'text/plain;charset=utf-8'},
+  body,keepalive:true
+ }).then(()=>msg('Solicitud enviada al servidor. Verifica la pestaña Resultados de Google Sheets.'))
+   .catch(err=>{console.error('Error de envío SLAM:',err);msg('No se pudo iniciar el envío. Revisa la conexión y la URL del servidor.');});
 }
 function evaluateNow(){
  if(evalAnimating){msg('La simulación de captura ya está en curso.');return}
