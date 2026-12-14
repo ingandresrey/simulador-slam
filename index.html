@@ -1,0 +1,276 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SLAM Field Operations · IMB · Evaluación 2D</title><style>
+:root{--navy:#102b49;--wine:#861b32;--gold:#e5b84b;--bg:#edf1f5;--ink:#172638;--muted:#667789;--green:#27a36a;--red:#d84b4b}*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,Segoe UI,Arial,sans-serif;color:var(--ink)}header{background:linear-gradient(110deg,#74172b 0 17%,#102b49 17% 100%);color:#fff;padding:13px 22px;display:flex;gap:16px;align-items:center;border-bottom:4px solid var(--gold)}.brand{border:2px solid #fff;border-radius:50%;width:44px;height:44px;display:grid;place-items:center;font-weight:900}.head{flex:1}.head h1{font-size:19px;margin:0 0 3px}.head p{font-size:12px;color:#d7e2ee;margin:0}.tag{font-size:11px;background:#234b6e;padding:7px 10px;border-radius:18px}main{max-width:1800px;margin:auto;padding:14px;display:grid;grid-template-columns:1fr;gap:12px}.panel{background:white;border:1px solid #d6dee7;border-radius:12px;overflow:hidden;box-shadow:0 3px 12px #17263810}.ph{background:var(--navy);color:white;padding:10px 13px;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:13px}.ph small{font-weight:500;color:#c9d7e5;font-size:11px}.canvaswrap{padding:9px;background:#f8fafc}canvas{width:100%;height:auto;display:block;border-radius:7px;background:#0b1724;touch-action:none}.map{aspect-ratio:3/2;cursor:crosshair;max-height:78vh}.legend{padding:7px 11px;color:var(--muted);font-size:11px;display:flex;gap:12px;flex-wrap:wrap}.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px}.controls{grid-column:1/-1;display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:10px}.box{padding:12px}.box h3{font-size:12px;color:var(--navy);margin:0 0 9px}button,select{border:1px solid #cbd5df;background:#fff;border-radius:7px;padding:8px 10px;color:var(--navy);font-weight:700;cursor:pointer}button.primary{background:var(--wine);border-color:var(--wine);color:white}button.active{background:#e8f0f7;border-color:#54799a}button:disabled{opacity:.45;cursor:not-allowed}.row{display:flex;gap:6px;flex-wrap:wrap}label{display:block;color:var(--muted);font-size:11px;margin:8px 0 3px}input[type=range]{width:100%;accent-color:var(--wine)}.metrics{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:9px}.metric{background:#fff;border:1px solid #d6dee7;border-radius:9px;padding:10px}.metric b{display:block;font-size:19px;color:var(--navy)}.metric span{font-size:11px;color:var(--muted)}.message,.result{grid-column:1/-1;padding:12px 14px;background:#fff;border:1px solid #d6dee7;border-radius:9px;font-size:12px;line-height:1.5}.result{display:none}.result.show{display:block}.looplist{font-size:11px;color:var(--muted);margin-top:7px;line-height:1.6}.hint{font-size:11px;color:var(--muted);line-height:1.45}.foot{max-width:1600px;margin:0 auto 18px;padding:0 14px;color:#718092;font-size:11px}.status{font-weight:900}.status.ok{color:var(--green)}.status.bad{color:var(--red)}.score{font-size:26px;font-weight:900;color:var(--navy)}@media(max-width:950px){main{grid-template-columns:1fr}.controls{grid-template-columns:1fr 1fr}.metrics{grid-template-columns:repeat(2,1fr)}header{padding:10px}.tag{display:none}}
+</style></head><body><header><div class="brand">IMB</div><div class="head"><h1>SLAM FIELD OPERATIONS</h1><p>Diseño de recorridos, loops y referencias · Taller de evaluación · Clase 4</p></div><div class="tag">EVALUACIÓN PRÁCTICA</div></header><main>
+<section class="panel"><div class="ph"><span>01 · PLANTA 2D — DIMENSIONES REALES EN METROS</span><small>Planta industrial 220 × 150 m · puertas de acceso · alcance 20 m</small></div><div class="canvaswrap"><canvas id="map" class="map" width="1200" height="800"></canvas></div><div class="legend"><span><i class="dot" style="background:#f4c84a"></i>Recorrido diseñado</span><span><i class="dot" style="background:#38d6a0"></i>Tramos cerrados</span><span><i class="dot" style="background:#ff725e"></i>Inicio / posición</span><span><i class="dot" style="background:#b49aff"></i>Dianas</span><span><i class="dot" style="background:rgba(229,184,75,.8)"></i>Cobertura acumulada</span><span><i class="dot" style="background:#0b1724"></i>Zona no observada</span><span><i class="dot" style="background:#ff3f4f"></i>Tramo inválido</span></div></section>
+<section class="panel controls">
+<div class="box"><h3>HERRAMIENTAS DE DISEÑO</h3><div class="row"><button class="primary active" id="drawMode">✎ Trazar ruta</button><button id="targetMode">＋ Colocar dianas</button></div><div class="row" style="margin-top:7px"><button id="closeLoop">✓ Cerrar loop actual</button><button id="newLoop">＋ Nuevo loop</button><button id="undo">↶ Deshacer punto</button></div><label for="scenario">Escenario de evaluación</label><select id="scenario"><option value="industrial">Planta industrial — geometría variada</option><option value="corridor">Pasillo largo — geometría repetitiva</option><option value="open">Espacio abierto — pocas referencias</option></select><div class="looplist" id="loopList">Loop 1: pendiente de iniciar. Máximo 4 loops.</div></div>
+<div class="box"><h3>CONDICIONES DEL ENTORNO</h3><label>Elementos dinámicos <b id="dynVal">10%</b></label><input id="dynamic" type="range" min="0" max="70" value="10"><label>Oclusión / pérdida de observaciones <b id="occVal">5%</b></label><input id="occlusion" type="range" min="0" max="60" value="5"><label>Alcance nominal del equipo <b id="rangeVal">20 m</b></label><input id="range" type="range" min="20" max="20" value="20" disabled><p class="hint"><b>Dato del ejercicio: 20 m de alcance máximo nominal (radio).</b> La distancia se mide desde la posición del SLAM hasta la superficie observada. No significa que toda la zona dentro de 20 m quede registrada: muros, obstáculos, geometría, reflectividad e incidencia pueden limitar la observación.</p></div>
+<div class="box"><h3>CRITERIOS SLAM</h3><label>Reconocimiento de loop closure</label><select id="loopRecognition"><option value="yes">Disponible</option><option value="no">No disponible</option></select><label>Compatibilidad con dianas</label><select id="targetRecognition"><option value="yes">El sistema reconoce dianas</option><option value="no">El sistema no reconoce dianas</option></select><label>Tipo de diana</label><select id="targetType"><option value="reflective">Reflectante compatible</option><option value="visual">Visual / checkerboard compatible</option><option value="generic">Diana genérica no verificada</option></select><p class="hint">La colocación de una diana no implica que el algoritmo la utilice. La compatibilidad forma parte del caso de estudio.</p></div>
+<div class="box"><h3>ENTREGA Y EVALUACIÓN</h3><label for="studentName">Nombre del estudiante</label><input id="studentName" type="text" maxlength="100" autocomplete="name" placeholder="Escribe tu nombre completo" style="width:100%;padding:9px;border:1px solid #cbd5df;border-radius:7px;font:inherit;margin-bottom:8px"><div class="row"><button class="primary" id="evaluate">◎ Evaluar planificación</button><button id="reset">↺ Reiniciar</button></div><label>Tu objetivo</label><div class="hint">Diseña entre 1 y 4 loops según tu criterio. Marca el inicio, traza cada recorrido y cierra los loops donde consideres que aportan valor. Coloca dianas si lo justificas.</div><div class="row" style="margin-top:8px"><button id="exampleHint">Ver instrucciones</button></div></div>
+</section><section class="metrics"><div class="metric"><b id="loops">0 / 4</b><span>Loops cerrados</span></div><div class="metric"><b id="length">0 m</b><span>Longitud planificada</span></div><div class="metric"><b id="coverage">0%</b><span>Cobertura estimada</span></div><div class="metric"><b id="targets">0</b><span>Dianas colocadas</span></div><div class="metric"><b id="scoreLive">—</b><span>Evaluación</span></div></section><div class="message" id="message">Selecciona “Trazar ruta” y haz clic en la planta para marcar el inicio y los puntos de paso. Pulsa “Cerrar loop actual” cuando regreses al punto de inicio. Después puedes crear otro loop en cualquier zona.</div><section class="result" id="result"></section></main><div class="foot">IMB · Simulador didáctico 2D. Planta de 220 × 150 m (33.000 m²). Las cotas exteriores están en metros; el alcance de 20 m es nominal y no garantiza observación continua. Durante la evaluación, el SLAM recorre la ruta y deja una huella dorada acumulada de las zonas observadas. Las áreas oscuras quedan sin cobertura. La evaluación comprueba obstáculos, solape aproximado entre loops, cobertura, oclusiones y dianas; no valida precisión de un algoritmo SLAM comercial.</div>
+<script>
+(()=>{const $=id=>document.getElementById(id),map=$('map'),m=map.getContext('2d');const W=1200,H=800,scale=3,ox=270,oy=175;let scenario='industrial',mode='draw',loops=[],current=null,targets=[],evaluated=false,hover=null,evalSensor=null,evalAnimating=false,coveredCells=new Set(),coverageCellSize=1,coverageStats={covered:0,total:0};const scenes={
+industrial:{
+ bounds:[0,0,220,150],
+ walls:[
+ [[0,0],[220,0]],[[220,0],[220,150]],[[220,150],[0,150]],[[0,150],[0,0]],
+ [[35,0],[35,16]],[[35,22],[35,42]],[[35,42],[50,42]],[[56,42],[78,42]],[[78,0],[78,20]],[[78,26],[78,42]],
+ [[110,0],[110,14]],[[110,20],[110,35]],[[110,35],[128,35]],[[134,35],[155,35]],[[155,0],[155,15]],[[155,21],[155,35]],
+ [[180,0],[180,20]],[[180,26],[180,48]],[[180,48],[198,48]],[[204,48],[220,48]],
+ [[0,55],[20,55]],[[26,55],[48,55]],[[48,55],[48,74]],[[48,80],[48,100]],[[0,100],[18,100]],[[24,100],[48,100]],
+ [[70,55],[70,75]],[[70,81],[70,105]],[[70,105],[94,105]],[[100,105],[125,105]],[[125,55],[125,75]],[[125,81],[125,105]],
+ [[145,65],[160,65]],[[166,65],[190,65]],[[145,65],[145,90]],[[145,96],[145,120]],[[190,65],[190,90]],[[190,96],[190,120]],
+ [[0,125],[25,125]],[[31,125],[55,125]],[[55,125],[55,135]],[[55,141],[55,150]],
+ [[80,125],[102,125]],[[108,125],[130,125]],[[130,125],[130,136]],[[130,142],[130,150]],
+ [[205,85],[210,85]],[[216,85],[220,85]],[[205,85],[205,110]],[[205,116],[205,150]]
+ ],
+ columns:[[18,20],[60,18],[95,18],[165,20],[205,25],[20,75],[60,80],[95,75],[135,45],[210,60],[25,115],[95,115],[160,100],[205,130],[175,138]],
+ equipment:[[90,48,8,6],[105,75,10,8],[160,35,9,7],[35,112,10,8],[175,105,12,8],[195,25,8,10],[115,138,10,6]]
+},
+corridor:{
+ bounds:[0,0,220,150],
+ walls:[
+ [[0,0],[220,0]],[[220,0],[220,150]],[[220,150],[0,150]],[[0,150],[0,0]],
+ [[0,30],[30,30]],[[36,30],[75,30]],[[81,30],[120,30]],[[126,30],[165,30]],[[171,30],[200,30]],[[206,30],[220,30]],
+ [[0,60],[30,60]],[[36,60],[75,60]],[[81,60],[120,60]],[[126,60],[165,60]],[[171,60],[200,60]],[[206,60],[220,60]],
+ [[0,90],[30,90]],[[36,90],[75,90]],[[81,90],[120,90]],[[126,90],[165,90]],[[171,90],[200,90]],[[206,90],[220,90]],
+ [[0,120],[30,120]],[[36,120],[75,120]],[[81,120],[120,120]],[[126,120],[165,120]],[[171,120],[200,120]],[[206,120],[220,120]],
+ [[45,0],[45,30]],[[90,30],[90,60]],[[135,60],[135,90]],[[180,90],[180,120]]
+ ],
+ columns:[[20,15],[65,15],[110,15],[155,15],[200,15],[20,75],[65,75],[110,75],[155,75],[200,75],[20,135],[65,135],[110,135],[155,135],[200,135]],
+ equipment:[[35,45,8,12],[80,75,8,12],[125,105,8,12],[170,45,8,12]]
+},
+open:{
+ bounds:[0,0,220,150],
+ walls:[
+ [[0,0],[220,0]],[[220,0],[220,150]],[[220,150],[0,150]],[[0,150],[0,0]],
+ [[40,35],[65,35]],[[65,35],[65,55]],[[105,90],[135,90]],[[135,90],[135,115]],
+ [[165,25],[190,25]],[[190,25],[190,45]],[[35,115],[60,115]],[[60,115],[60,140]]
+ ],
+ columns:[[30,25],[80,20],[120,30],[175,65],[95,70],[35,90],[150,125],[200,130]],
+ equipment:[[105,45,12,10],[180,105,14,10],[55,65,10,12]]
+}
+};function sc(){return scenes[scenario]}function toPx(x,y){return [ox+x*scale,oy+y*scale]}function toWorld(px,py){return [(px-ox)/scale,(py-oy)/scale]}function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}function segDist(px,py,a,b){let dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((px-a[0])*dx+(py-a[1])*dy)/(dx*dx+dy*dy)));return Math.hypot(px-(a[0]+t*dx),py-(a[1]+t*dy))}function blocked(x,y){let b=sc().bounds;if(x<.4||y<.4||x>b[2]-.4||y>b[3]-.4)return true;for(let s of sc().walls)if(segDist(x,y,s[0],s[1])<.32)return true;for(let [cx,cy] of sc().columns)if(Math.hypot(x-cx,y-cy)<.5)return true;for(let [ex,ey,ew,eh] of sc().equipment)if(x>ex-ew/2-.2&&x<ex+ew/2+.2&&y>ey-eh/2-.2&&y<ey+eh/2+.2)return true;return false}function line(ctx,arr,color,width,dash=[]){if(arr.length<2)return;ctx.beginPath();ctx.setLineDash(dash);let p=toPx(arr[0].x,arr[0].y);ctx.moveTo(...p);for(let q of arr.slice(1)){p=toPx(q.x,q.y);ctx.lineTo(...p)}ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();ctx.setLineDash([])}
+function raySegmentDistance(px,py,ang,a,b){
+ const dx=Math.cos(ang),dy=Math.sin(ang),sx=b[0]-a[0],sy=b[1]-a[1];
+ const den=dx*sy-dy*sx;if(Math.abs(den)<1e-9)return Infinity;
+ const qx=a[0]-px,qy=a[1]-py;
+ const t=(qx*sy-qy*sx)/den,u=(qx*dy-qy*dx)/den;
+ return t>=0&&u>=0&&u<=1?t:Infinity;
+}
+function rayCircleDistance(px,py,ang,cx,cy,r){
+ const dx=Math.cos(ang),dy=Math.sin(ang),ox=px-cx,oy=py-cy;
+ const b=2*(ox*dx+oy*dy),c=ox*ox+oy*oy-r*r,disc=b*b-4*c;
+ if(disc<0)return Infinity;
+ const t1=(-b-Math.sqrt(disc))/2,t2=(-b+Math.sqrt(disc))/2;
+ return t1>=0?t1:t2>=0?t2:Infinity;
+}
+function rayRectDistance(px,py,ang,x,y,w,h){
+ const poly=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+ let best=Infinity;for(let i=0;i<4;i++)best=Math.min(best,raySegmentDistance(px,py,ang,poly[i],poly[(i+1)%4]));
+ return best;
+}
+function visibilityPolygon(sensor){
+ const maxR=+$('range').value, rays=360, pts=[];
+ for(let i=0;i<rays;i++){
+  const a=i*Math.PI*2/rays;let d=maxR;
+  for(const seg of sc().walls)d=Math.min(d,raySegmentDistance(sensor.x,sensor.y,a,seg[0],seg[1]));
+  for(const [cx,cy] of sc().columns)d=Math.min(d,rayCircleDistance(sensor.x,sensor.y,a,cx,cy,.5));
+  for(const [ex,ey,ew,eh] of sc().equipment)d=Math.min(d,rayRectDistance(sensor.x,sensor.y,a,ex-ew/2,ey-eh/2,ew,eh));
+  pts.push({x:sensor.x+Math.cos(a)*d,y:sensor.y+Math.sin(a)*d});
+ }
+ return pts;
+}
+
+function cellKey(ix,iy){return ix+','+iy}
+function worldGrid(){
+ const [,,mx,my]=sc().bounds,items=[];
+ for(let x=.35;x<mx-.2;x+=coverageCellSize)for(let y=.35;y<my-.2;y+=coverageCellSize){
+  if(!blocked(x,y))items.push({x,y,ix:Math.round(x/coverageCellSize),iy:Math.round(y/coverageCellSize)});
+ }
+ return items;
+}
+function drawAccumulatedCoverage(){
+ if(!coveredCells.size)return;
+ m.save();
+ for(const key of coveredCells){
+  const [ix,iy]=key.split(',').map(Number),x=ix*coverageCellSize,y=iy*coverageCellSize;
+  const p=toPx(x-coverageCellSize/2,y-coverageCellSize/2);
+  m.fillStyle='rgba(226,174,48,0.34)';
+  m.fillRect(p[0],p[1],coverageCellSize*scale+1,coverageCellSize*scale+1);
+ }
+ m.restore();
+}
+function accumulateAt(sensor){
+ const [,,mx,my]=sc().bounds,r=+$('range').value,step=coverageCellSize;
+ const minX=Math.max(0,sensor.x-r),maxX=Math.min(mx,sensor.x+r),minY=Math.max(0,sensor.y-r),maxY=Math.min(my,sensor.y+r);
+ for(let x=minX;x<=maxX;x+=step)for(let y=minY;y<=maxY;y+=step){
+  const ix=Math.round(x/step),iy=Math.round(y/step),key=cellKey(ix,iy);
+  if(coveredCells.has(key))continue;
+  const d=Math.hypot(x-sensor.x,y-sensor.y);
+  if(d<=r&& !blocked(x,y) && lineOfSight(sensor,{x,y}))coveredCells.add(key);
+ }
+}
+function calculateCoverageStats(){
+ const cells=worldGrid();coverageStats.total=cells.length;
+ coverageStats.covered=cells.filter(c=>coveredCells.has(cellKey(c.ix,c.iy))).length;
+ return coverageStats.total?coverageStats.covered/coverageStats.total*100:0;
+}
+function drawCoverage(){
+ if(!evalSensor)return;
+ const pts=visibilityPolygon(evalSensor),origin=toPx(evalSensor.x,evalSensor.y);
+ m.save();m.beginPath();m.moveTo(...origin);
+ for(const p of pts)m.lineTo(...toPx(p.x,p.y));
+ m.closePath();m.fillStyle='rgba(232,181,55,0.27)';m.fill();
+ m.strokeStyle='rgba(255,210,91,0.38)';m.lineWidth=1.2;m.stroke();
+ // faint radial scan spokes make the simulated observation field legible
+ m.strokeStyle='rgba(255,205,75,0.12)';m.lineWidth=1;
+ for(let i=0;i<36;i+=3){let p=pts[i*10],q=toPx(p.x,p.y);m.beginPath();m.moveTo(...origin);m.lineTo(...q);m.stroke()}
+ // sensor position and heading
+ m.fillStyle='#ffd66b';m.beginPath();m.arc(...origin,11,0,Math.PI*2);m.fill();
+ m.strokeStyle='#fff4cf';m.lineWidth=2;m.stroke();
+ m.fillStyle='#fff4cf';m.font='bold 12px Segoe UI';m.fillText('SLAM',origin[0]+14,origin[1]-13);
+ m.restore();
+}
+function drawMap(){m.clearRect(0,0,W,H);m.fillStyle='#0b1724';m.fillRect(0,0,W,H);m.strokeStyle='#1b3042';m.lineWidth=1;for(let x=0;x<W;x+=32){m.beginPath();m.moveTo(x,0);m.lineTo(x,H);m.stroke()}for(let y=0;y<H;y+=32){m.beginPath();m.moveTo(0,y);m.lineTo(W,y);m.stroke()}let s=sc();
+ // Cotas exteriores del recinto: dimensiones reales en metros.
+ const [bx,by,bw,bh]=s.bounds, left=ox+bx*scale, top=oy+by*scale, right=left+bw*scale, bottom=top+bh*scale;
+ m.save();m.strokeStyle='#e5b84b';m.fillStyle='#f4d98b';m.lineWidth=1.5;m.setLineDash([]);
+ const arrow=(x,y,dir)=>{m.beginPath();if(dir==='right'){m.moveTo(x-6,y-4);m.lineTo(x,y);m.lineTo(x-6,y+4)}else if(dir==='left'){m.moveTo(x+6,y-4);m.lineTo(x,y);m.lineTo(x+6,y+4)}else if(dir==='down'){m.moveTo(x-4,y-6);m.lineTo(x,y);m.lineTo(x+4,y-6)}else{m.moveTo(x-4,y+6);m.lineTo(x,y);m.lineTo(x+4,y+6)}m.stroke()};
+ const dimY=top-34;m.beginPath();m.moveTo(left,top-8);m.lineTo(left,dimY);m.moveTo(right,top-8);m.lineTo(right,dimY);m.moveTo(left,dimY);m.lineTo(right,dimY);m.stroke();arrow(left,dimY,'right');arrow(right,dimY,'left');
+ m.font='bold 14px Segoe UI';m.textAlign='center';m.fillText(`${bw} m`,(left+right)/2,dimY-8);
+ const dimX=left-34;m.beginPath();m.moveTo(left-8,top);m.lineTo(dimX,top);m.moveTo(left-8,bottom);m.lineTo(dimX,bottom);m.moveTo(dimX,top);m.lineTo(dimX,bottom);m.stroke();arrow(dimX,top,'down');arrow(dimX,bottom,'up');
+ m.translate(dimX-9,(top+bottom)/2);m.rotate(-Math.PI/2);m.fillText(`${bh} m`,0,0);m.restore();
+ m.strokeStyle='#a9b9c8';m.lineWidth=7;for(let seg of s.walls){let a=toPx(...seg[0]),b=toPx(...seg[1]);m.beginPath();m.moveTo(...a);m.lineTo(...b);m.stroke()}for(let [x,y] of s.columns){let p=toPx(x,y);m.fillStyle='#40586d';m.fillRect(p[0]-8,p[1]-8,16,16);m.strokeStyle='#a4b5c4';m.lineWidth=1;m.strokeRect(p[0]-8,p[1]-8,16,16)}for(let [x,y,w,h] of s.equipment){let p=toPx(x-w/2,y-h/2);m.fillStyle='#29455d';m.fillRect(p[0],p[1],w*scale,h*scale);m.strokeStyle='#8298aa';m.strokeRect(p[0],p[1],w*scale,h*scale)}drawAccumulatedCoverage();drawCoverage();loops.forEach((lp,i)=>{line(m,lp.points,'#38d6a0',4);if(lp.closed&&lp.points.length>2){let a=toPx(lp.points[0].x,lp.points[0].y),b=toPx(lp.points.at(-1).x,lp.points.at(-1).y);m.strokeStyle='#38d6a0';m.lineWidth=2;m.beginPath();m.moveTo(...b);m.lineTo(...a);m.stroke()}lp.points.forEach((p,j)=>{let q=toPx(p.x,p.y);m.fillStyle=j===0?'#ff725e':'#f4c84a';m.beginPath();m.arc(...q,j===0?7:4,0,Math.PI*2);m.fill()})});if(current){line(m,current.points,'#f4c84a',3,[7,5]);current.points.forEach((p,j)=>{let q=toPx(p.x,p.y);m.fillStyle=j===0?'#ff725e':'#f4c84a';m.beginPath();m.arc(...q,j===0?8:4,0,Math.PI*2);m.fill()})}for(const bad of routeInvalidSegments()){const a=toPx(bad.a.x,bad.a.y),b=toPx(bad.b.x,bad.y);m.strokeStyle='#ff3f4f';m.lineWidth=7;m.beginPath();m.moveTo(...a);m.lineTo(...b);m.stroke()}for(let t of targets){let p=toPx(t.x,t.y);m.strokeStyle='#b49aff';m.lineWidth=3;m.beginPath();m.arc(...p,10,0,Math.PI*2);m.stroke();m.beginPath();m.moveTo(p[0]-7,p[1]);m.lineTo(p[0]+7,p[1]);m.moveTo(p[0],p[1]-7);m.lineTo(p[0],p[1]+7);m.stroke()}if(hover&&mode==='draw'){let p=toPx(hover.x,hover.y);m.strokeStyle='#fff';m.setLineDash([3,4]);m.beginPath();m.arc(...p,8,0,Math.PI*2);m.stroke();m.setLineDash([])}m.fillStyle='#d7e2ec';m.font='13px Segoe UI';m.fillText(scenario==='industrial'?'PLANTA INDUSTRIAL · 26 × 18 m':scenario==='corridor'?'PASILLO · 30 × 10 m':'ESPACIO ABIERTO · 26 × 18 m',70,42);m.fillStyle='#9eb0c1';m.font='11px Segoe UI';m.fillText('Alcance nominal: 20 m desde la posición del equipo',70,770);
+ m.strokeStyle='#f4d98b';m.fillStyle='#f4d98b';m.lineWidth=4;m.beginPath();m.moveTo(1040,750);m.lineTo(1040+5*scale,750);m.stroke();m.font='11px Segoe UI';m.textAlign='center';m.fillText('5 m',1040+2.5*scale,740);m.textAlign='left'}function render(){drawMap();updateMetrics()}function startLoop(p){if(loops.length>=4){msg('Ya alcanzaste el máximo de cuatro loops.');return}current={points:[p],closed:false};$('loopList').textContent=`Loop ${loops.length+1}: iniciado en (${p.x.toFixed(1)}, ${p.y.toFixed(1)} m). Añade puntos y regresa al inicio para cerrarlo.`;render()}function closeCurrent(){coveredCells.clear();coverageStats={covered:0,total:0};if(!current||current.points.length<3){msg('Cada loop necesita un punto de inicio y al menos dos puntos de recorrido.');return}let a=current.points[0],b=current.points.at(-1),gap=dist(a,b);current.closureGap=gap;current.closed=true;current.points.push({...a});loops.push(current);current=null;$('loopList').textContent=loops.map((l,i)=>`Loop ${i+1}: cerrado · ${polyLength(l.points).toFixed(1)} m · ${l.points.length} vértices`).join('<br>')||'Sin loops';msg(`Loop ${loops.length} cerrado. Puedes iniciar otro en cualquier punto de la planta.`);render()}function polyLength(a){let n=0;for(let i=1;i<a.length;i++)n+=dist(a[i-1],a[i]);return n}function msg(t){$('message').textContent=t}function updateMetrics(){let all=[...loops,...(current?[current]:[])],length=all.reduce((s,l)=>s+polyLength(l.points),0),cov=coverageEstimate(),closed=loops.filter(l=>l.closed).length;$('loops').textContent=closed+' / 4';$('length').textContent=length.toFixed(1)+' m';$('coverage').textContent=(coverageStats.total?Math.round(coverageStats.covered/coverageStats.total*100):Math.round(cov))+'%';$('targets').textContent=targets.length}function segmentsIntersect(a,b,c,d){let cross=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);let x1=cross(a,b,c),x2=cross(a,b,d),x3=cross(c,d,a),x4=cross(c,d,b);return x1*x2<0&&x3*x4<0}
+function lineOfSight(a,b){for(let seg of sc().walls)if(segmentsIntersect([a.x,a.y],[b.x,b.y],seg[0],seg[1]))return false;let n=Math.ceil(dist(a,b)/.25);for(let i=1;i<n;i++){let t=i/n,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;for(let [cx,cy] of sc().columns)if(Math.hypot(x-cx,y-cy)<.38)return false;for(let [ex,ey,ew,eh] of sc().equipment)if(x>ex-ew/2&&x<ex+ew/2&&y>ey-eh/2&&y<ey+eh/2)return false}return true}
+function coverageEstimate(){let samples=[],all=[...loops,...(current?[current]:[])];for(let l of all)for(let i=1;i<l.points.length;i++){let a=l.points[i-1],b=l.points[i],n=Math.max(1,Math.ceil(dist(a,b)/.7));for(let k=0;k<=n;k++)samples.push({x:a.x+(b.x-a.x)*k/n,y:a.y+(b.y-a.y)*k/n})}if(!samples.length)return 0;let [,,mx,my]=sc().bounds,total=0,visible=0,r=+$('range').value,step=.75;for(let x=.6;x<mx-.4;x+=step)for(let y=.6;y<my-.4;y+=step){if(blocked(x,y))continue;total++;let q={x,y};if(samples.some(s=>Math.hypot(s.x-x,s.y-y)<=r&&lineOfSight(s,q)))visible++}let raw=total?visible/total*100:0;return Math.max(0,raw-(+$('occlusion').value)*.30-(+$('dynamic').value)*.12)}
+
+function buildEvaluationPath(){
+ const path=[];
+ for(const lp of loops){
+  const pts=lp.points;
+  for(let i=1;i<pts.length;i++){
+   const a=pts[i-1],b=pts[i],d=dist(a,b),n=Math.max(2,Math.ceil(d/.22));
+   for(let k=0;k<n;k++){const t=k/n;path.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t})}
+  }
+ }
+ if(loops.length){const p=loops[loops.length-1].points.at(-1);path.push({...p})}
+ return path;
+}
+function animateCapture(done){
+ const path=buildEvaluationPath();
+ if(path.length<2){done();return}
+ evalAnimating=true;coveredCells.clear();coverageStats={covered:0,total:0};let idx=0,last=0;
+ const step=(ts)=>{
+  if(!last)last=ts;
+  const advance=Math.max(1,Math.floor((ts-last)/1));last=ts;
+  idx=Math.min(path.length-1,idx+advance);
+  evalSensor=path[idx];accumulateAt(evalSensor);drawMap();
+  msg(`Simulación de captura SLAM en modo muy rápido: recorriendo la ruta ${Math.round((idx/(path.length-1))*100)}%. La zona dorada representa el campo observado; las zonas sin iluminación detrás de obstáculos son sombras de oclusión.`);
+  if(idx<path.length-1){requestAnimationFrame(step)}
+  else{evalAnimating=false;evalSensor=null;const pct=calculateCoverageStats();drawMap();msg(`Recorrido finalizado: cobertura acumulada ${pct.toFixed(1)}%. Las zonas doradas quedaron observadas; las zonas oscuras no recibieron cobertura suficiente.`);done()}
+ };
+ requestAnimationFrame(step);
+}
+
+function segmentBlocked(a,b){
+ const n=Math.max(2,Math.ceil(dist(a,b)/.15));
+ for(let k=0;k<=n;k++){const t=k/n;if(blocked(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t))return true}
+ return false;
+}
+function sampleLoop(lp,spacing=.35){
+ const out=[];
+ for(let i=1;i<lp.points.length;i++){
+  const a=lp.points[i-1],b=lp.points[i],n=Math.max(1,Math.ceil(dist(a,b)/spacing));
+  for(let k=0;k<=n;k++){const t=k/n;out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t})}
+ }
+ return out;
+}
+function computeLoopOverlap(){
+ if(loops.length<2)return {ratio:0,pairs:[],shared:0};
+ const samples=loops.map(l=>sampleLoop(l,.4)),threshold=2.2;
+ let total=0,shared=0,pairs=[];
+ for(let i=0;i<samples.length;i++)for(let j=i+1;j<samples.length;j++){
+  let a=samples[i],b=samples[j],hitA=0,hitB=0;
+  for(const p of a)if(b.some(q=>dist(p,q)<=threshold))hitA++;
+  for(const p of b)if(a.some(q=>dist(p,q)<=threshold))hitB++;
+  const ratio=(a.length+b.length)?(hitA+hitB)/(a.length+b.length):0;
+  if(ratio>.02)pairs.push({a:i+1,b:j+1,ratio});
+  total+=a.length+b.length;shared+=hitA+hitB;
+ }
+ return {ratio:total?shared/total:0,pairs,shared};
+}
+function routeInvalidSegments(){
+ const bad=[];
+ loops.forEach((lp,li)=>{for(let i=1;i<lp.points.length;i++){
+  const a=lp.points[i-1],b=lp.points[i];if(segmentBlocked(a,b))bad.push({loop:li+1,a,b});
+ }});
+ return bad;
+}
+function downloadScoreCsv(studentName, grade){
+ const quote=v=>'\"'+String(v).replace(/\"/g,'\"\"')+'\"';
+ const csv='\uFEFF'+quote('Nombre')+','+quote('Nota')+'\r\n'+quote(studentName)+','+quote(grade)+'\r\n';
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download='nota_'+studentName.trim().replace(/[^a-z0-9_-]+/gi,'_').replace(/^_+|_+$/g,'')+'.csv';
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function evaluateNow(){
+ if(evalAnimating){msg('La simulación de captura ya está en curso.');return}
+ if(current){msg('Primero cierra o descarta el loop que estás trazando.');return}
+ if(!loops.length){msg('No hay recorridos para evaluar. Diseña al menos un loop.');return}
+ const cov=coverageStats.total?coverageStats.covered/coverageStats.total*100:coverageEstimate();
+ const dyn=+$('dynamic').value/100,occ=+$('occlusion').value/100;
+ const loopCap=$('loopRecognition').value==='yes';
+ const targetCap=$('targetRecognition').value==='yes'&&$('targetType').value!=='generic';
+ const len=loops.reduce((sum,l)=>sum+polyLength(l.points),0);
+ const valid=loops.filter(l=>l.closureGap<=1.5).length;
+ const invalid=routeInvalidSegments();
+ const overlap=computeLoopOverlap();
+ const near=targets.filter(t=>sc().walls.some(w=>segDist(t.x,t.y,w[0],w[1])<1.2)).length;
+ const visibleTargets=targets.filter(t=>loops.some(lp=>sampleLoop(lp,.5).some(q=>dist(q,t)<=+$('range').value&&lineOfSight(q,t)))).length;
+ const spread=new Set(targets.map(t=>Math.round(t.x/3)+','+Math.round(t.y/3))).size;
+ const targetQuality=targetCap&&targets.length?Math.min(1,.5*near/targets.length+.5*visibleTargets/targets.length):0;
+ const zones=new Set(loops.map(l=>Math.floor(l.points[0].x/7)+','+Math.floor(l.points[0].y/6))).size;
+
+ // Score components: a hard geometric violation invalidates the plan regardless of points.
+ const coveragePts=cov*.35;
+ const overlapPts=loops.length===1?15:Math.min(15,overlap.ratio*30);
+ const closurePts=15*(valid/loops.length)*(loopCap?1:.45);
+ const visibilityPts=15*Math.max(0,1-occ*.6-dyn*.35);
+ const targetsPts=targetQuality*10;
+ const efficiencyPts=Math.min(10,Math.max(0,cov/(len/18+cov*.012))*2);
+ const rawScore=Math.round(coveragePts+overlapPts+closurePts+visibilityPts+targetsPts+efficiencyPts);
+ const hardFail=invalid.length>0;
+ const score=hardFail?Math.min(39,rawScore):Math.min(100,rawScore);
+ const issues=[];
+ if(hardFail)issues.push(`ERROR CRÍTICO: ${invalid.length} tramo(s) atraviesan muros, columnas, equipos o zonas no transitables. La planificación se considera NO VÁLIDA hasta corregirlos.`);
+ if(loops.length>1){
+  if(overlap.ratio<.12)issues.push('Solape insuficiente entre loops: los recorridos apenas comparten vecindad espacial. Revisa las conexiones y las zonas comunes.');
+  else if(overlap.ratio<.35)issues.push('Solape moderado entre loops. Puede existir continuidad parcial, pero revisa los sectores donde las huellas se acercan.');
+  else issues.push('Existe solape espacial entre loops. Revisa que sea útil y no solamente repetición excesiva del mismo tramo.');
+ } else issues.push('Solo se diseñó un loop: no aplica comparación de solape entre recorridos.');
+ if(cov<35)issues.push('Cobertura baja: una gran parte del espacio transitable quedó sin observación.');
+ else if(cov<65)issues.push('Cobertura parcial: hay sectores sin observación. Identifica las manchas oscuras y añade recorridos donde aporten visibilidad.');
+ else if(cov<85)issues.push('Cobertura amplia, pero aún quedan zonas no observadas. Comprueba si corresponden a áreas críticas.');
+ else issues.push('Cobertura estimada alta. Aun así, comprueba los espacios estrechos y las zonas ocultas.');
+ if(valid<loops.length)issues.push(`${loops.length-valid} loop(s) no cierran cerca del punto de inicio (tolerancia didáctica: 1,5 m). Un cierre dibujado no garantiza reconocimiento algorítmico.`);
+ if(!loopCap)issues.push('El reconocimiento de loop closure está deshabilitado: regresar al inicio no produce una corrección SLAM simulada.');
+ if(targets.length&&!targetCap)issues.push('Las dianas no se consideran referencias útiles: el sistema configurado no reconoce ese tipo.');
+ else if(targets.length&&visibleTargets<targets.length)issues.push(`${targets.length-visibleTargets} diana(s) no son visibles desde la trayectoria dentro del alcance configurado.`);
+ else if(targets.length&&near<targets.length)issues.push('Algunas dianas no están próximas a una pared o superficie estable; revisa su emplazamiento.');
+ else if(!targets.length)issues.push('No se colocaron dianas. Esto no es necesariamente un error si el sistema no utiliza referencias artificiales.');
+ if(dyn>.35||occ>.3)issues.push('La presencia de elementos dinámicos u oclusión configurada es alta; la cobertura efectiva y la estabilidad pueden degradarse.');
+ if(!hardFail&&cov>=85&&overlap.ratio>=.12&&valid===loops.length)issues.push('La planificación supera los controles geométricos básicos del ejercicio. No equivale a certificar precisión métrica ni calidad real de SLAM.');
+
+ $('scoreLive').textContent=hardFail?'NO VÁLIDA':score+'/100';
+ $('result').classList.add('show');
+ const overlapText=loops.length>1?`${(overlap.ratio*100).toFixed(1)}% de solape de muestras entre loops`:'No aplica (un solo loop)';
+ $('result').innerHTML=`<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div><div class="score">${hardFail?'NO VÁLIDA':score+'/100'}</div><b>${hardFail?'Debe corregirse antes de aprobar':'Evaluación de planificación'}</b></div><div><b>${valid} de ${loops.length} loops con cierre geométrico cercano</b><br>${len.toFixed(1)} m de recorrido propuesto<br>${cov.toFixed(1)}% de cobertura acumulada · ${overlapText}<br>${targets.length} dianas · ${visibleTargets} visibles desde la ruta</div></div><hr style="border:0;border-top:1px solid #dbe2e9;margin:10px 0"><b>Desglose</b><p>Cobertura: ${coveragePts.toFixed(1)}/35 · Solape entre loops: ${overlapPts.toFixed(1)}/15 · Cierre: ${closurePts.toFixed(1)}/15 · Condiciones de observación: ${visibilityPts.toFixed(1)}/15 · Dianas: ${targetsPts.toFixed(1)}/10 · Eficiencia: ${efficiencyPts.toFixed(1)}/10</p><b>Diagnóstico espacial</b><ul>${issues.map(x=>`<li>${x}</li>`).join('')}</ul><small>El solape se estima por proximidad entre muestras de trayectoria (umbral didáctico 2,2 m). La cobertura y visibilidad son aproximaciones 2D; no certifican densidad, precisión ni loop closure de un SLAM comercial.</small>`;
+ downloadScoreCsv($('studentName').value.trim(),hardFail?'NO VÁLIDA':score+'/100');
+ msg(hardFail?'Evaluación: planificación no válida por intersección con obstáculos. Se descargó el CSV con la nota.':'Evaluación completada. Se descargó el CSV con el nombre y la nota.');
+ render();
+}
+map.addEventListener('pointermove',e=>{let r=map.getBoundingClientRect(),x=(e.clientX-r.left)*map.width/r.width,y=(e.clientY-r.top)*map.height/r.height;hover={...toWorld(x,y)};drawMap()});map.addEventListener('pointerleave',()=>{hover=null;drawMap()});map.addEventListener('click',e=>{let r=map.getBoundingClientRect(),x=(e.clientX-r.left)*map.width/r.width,y=(e.clientY-r.top)*map.height/r.height,p=toWorld(x,y);if(mode==='draw'&&blocked(...p)){msg('Ese punto cae sobre un muro, columna, equipo o fuera del área transitable. Selecciona una zona libre.');return}evaluated=false;coveredCells.clear();coverageStats={covered:0,total:0};$('result').classList.remove('show');if(mode==='target'){targets.push({x:p[0],y:p[1]});msg('Diana colocada en el punto seleccionado. Su utilidad dependerá de la compatibilidad configurada.')}else if(!current){startLoop({x:p[0],y:p[1]})}else{current.points.push({x:p[0],y:p[1]});msg(`Punto añadido al Loop ${loops.length+1}. Continúa trazando o cierra el loop al regresar cerca del inicio.`)}render()});$('drawMode').onclick=()=>{mode='draw';$('drawMode').classList.add('active');$('targetMode').classList.remove('active');msg('Modo trazado: haz clic para iniciar un loop o añadir vértices a uno en curso.');drawMap()};$('targetMode').onclick=()=>{mode='target';$('targetMode').classList.add('active');$('drawMode').classList.remove('active');msg('Modo dianas: haz clic en ubicaciones visibles y estables de la planta.');drawMap()};$('closeLoop').onclick=closeCurrent;$('newLoop').onclick=()=>{if(current){msg('Cierra o deshaz el loop actual antes de iniciar otro.');return}if(loops.length>=4){msg('Máximo cuatro loops.');return}mode='draw';$('drawMode').classList.add('active');$('targetMode').classList.remove('active');msg(`Nuevo Loop ${loops.length+1}: haz clic en cualquier punto libre para comenzar.`)};$('undo').onclick=()=>{coveredCells.clear();coverageStats={covered:0,total:0};if(current&&current.points.length>1){current.points.pop();msg('Se eliminó el último punto del loop actual.')}else if(current){current=null;msg('Inicio del loop eliminado.')}else if(loops.length){loops.pop();$('loopList').textContent=loops.map((l,i)=>`Loop ${i+1}: cerrado · ${polyLength(l.points).toFixed(1)} m`).join('<br>')||'Sin loops';msg('Se eliminó el último loop cerrado.')}render()};$('evaluate').onclick=()=>{if(!$('studentName').value.trim()){msg('Escribe tu nombre antes de ejecutar la evaluación.');$('studentName').focus();return}if(current){msg('Primero cierra o descarta el loop que estás trazando.');return}if(!loops.length){msg('Diseña al menos un loop antes de evaluar.');return}$('result').classList.remove('show');$('scoreLive').textContent='En evaluación';evalSensor=null;animateCapture(()=>evaluateNow())};$('reset').onclick=()=>{loops=[];current=null;targets=[];evaluated=false;evalSensor=null;evalAnimating=false;coveredCells.clear();coverageStats={covered:0,total:0};$('result').classList.remove('show');$('scoreLive').textContent='—';$('loopList').textContent='Loop 1: pendiente de iniciar. Máximo 4 loops.';msg('Planificación reiniciada. Diseña un nuevo recorrido.');render()};$('scenario').onchange=e=>{scenario=e.target.value;$('reset').click()};$('dynamic').oninput=e=>$('dynVal').textContent=e.target.value+'%';$('occlusion').oninput=e=>$('occVal').textContent=e.target.value+'%';$('range').oninput=()=>{};$('exampleHint').onclick=()=>msg('Instrucciones: 1) Modo Trazar ruta. 2) Clic para marcar inicio y puntos de paso. 3) Regresa cerca del inicio y pulsa Cerrar loop actual. 4) Pulsa Nuevo loop e inicia en otra zona. 5) Cambia a Colocar dianas y haz clic en el plano. 6) Evalúa tu planificación. Puedes crear hasta cuatro loops.');render()})();
+</script></body></html>
